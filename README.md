@@ -6,3 +6,52 @@
 这套流程里最值得写成数据库规则的，恰恰是那些「错了会出人命」的地方：禁忌药对不能同时出现在一张处方里；毒性药不能超量；库存不足不能抓药；没质检合格的代煎药不能发出去。本项目就把这四件事做成约束。
 
 
+
+## 技术栈
+
+- 数据库：MySQL 8.0（触发器 + 存储过程 + 视图 + 约束，业务规则全部落在库里）
+- 后端：Flask + PyMySQL（只做编排，不重复实现规则）
+- 前端：Jinja2 模板 + 原生 JS（无框架，够演示）
+
+## 快速跑起来
+
+```bash
+mysql -u root -p < db/01_schema.sql
+mysql -u root -p < db/02_seed.sql
+mysql -u root -p < db/03_rules.sql
+
+pip install -r backend/requirements.txt
+python backend/app.py          # http://127.0.0.1:5000
+
+mysql -u root -p --force  < db/04_demo.sql     # 七幕演示
+mysql -u root -p --table --force < db/05_tests.sql   # 十条规则自测
+```
+
+连接默认 `127.0.0.1:3306 / root / 123456 / herb_rx`，可用 `HERBRX_HOST`、`HERBRX_PORT`、
+`HERBRX_USER`、`HERBRX_PASSWORD`、`HERBRX_DB` 覆盖。
+
+## 五条硬规则写在哪
+
+| 规则 | 内容 | 落点 |
+|---|---|---|
+| R1 | 十八反、十九畏同方即拒 | `trg_item_bi` + `Incompatible` 对照表 |
+| R2 | 毒性药单剂限量 | `Herb.max_dose` + `trg_item_bi` |
+| R3 | 按克 FIFO 扣批次，不足整单回滚 | `sp_dispense` + 事务 |
+| R4 | 处方状态不可跳级 | `trg_presc_bu` |
+| R5 | 金额 = 明细小计 + 代煎费 | `trg_item_bi` + `sp_recalc_amount` + `v_presc_amount` 对账 |
+
+## 目录
+
+```
+db/        建库、数据、规则、演示、测试脚本
+backend/   Flask 应用（app.py / db.py）
+web/       Jinja2 模板与静态资源
+docs/      分工与进度、运行手册、数据库设计说明、AI 协作记录
+```
+
+## 文档
+
+- `docs/数据库设计说明.md`：E-R、关系模式、约束与索引
+- `docs/运行手册.md`：建库、启动、演示、常见报错
+- `docs/分工与进度.md`：三人分工与六周计划
+- `docs/AI协作记录.md`：数据库部分与 AI 的完整协作过程（含三次真实排错）
