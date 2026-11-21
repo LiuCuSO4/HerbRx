@@ -54,7 +54,8 @@ CREATE TABLE Registration(
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_reg_patient FOREIGN KEY (patient_id) REFERENCES Patient(patient_id),
   CONSTRAINT fk_reg_doctor  FOREIGN KEY (doctor_id)  REFERENCES Doctor(doctor_id),
-  CONSTRAINT ck_reg_status  CHECK (status IN ('已挂号','已就诊','已退号'))
+  CONSTRAINT ck_reg_status  CHECK (status IN ('已挂号','已就诊','已退号')),
+  CONSTRAINT uk_reg_seq     UNIQUE (doctor_id, visit_date, seq_no)
 ) ENGINE=InnoDB COMMENT='挂号';
 
 -- 5 接诊（与挂号 1:1）
