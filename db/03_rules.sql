@@ -44,14 +44,15 @@ BEGIN
    LIMIT 1;
 
   IF v_bad IS NOT NULL THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT(
-      'R1 配伍禁忌（', v_kind, '）：', v_name, ' 与 ', v_bad, ' 不能同方');
+    SET v_msg = CONCAT('R1 配伍禁忌（', v_kind, '）：', v_name, ' 与 ', v_bad, ' 不能同方');
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
   -- R2 毒性药单剂限量
   IF v_tox > 0 AND v_max IS NOT NULL AND NEW.dose_per_dose > v_max THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT(
-      'R2 毒性药超量：', v_name, ' 单剂上限 ', v_max, ' g，本剂 ', NEW.dose_per_dose, ' g');
+    SET v_msg = CONCAT('R2 毒性药超量：', v_name, ' 单剂上限 ', v_max,
+                       ' g，本剂 ', NEW.dose_per_dose, ' g');
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
   -- R5 小计 = 每剂克数 × 剂数 × 单价
