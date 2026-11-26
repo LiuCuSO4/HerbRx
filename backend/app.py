@@ -177,19 +177,27 @@ def api_create_presc():
     items = [i for i in data.get("items", []) if i.get("herb_id") and float(i.get("dose") or 0) > 0]
     if not items:
         return jsonify(ok=False, msg="至少要加一味药"), 400
+    conn = db.get_conn()
+    conn.autocommit(False)
     try:
-        pid = db.execute("""INSERT INTO Prescription(visit_id,doses,decoct_flag,decoct_fee)
-                            VALUES (%s,%s,%s,%s)""",
-                         (data["visit_id"], data.get("doses", 7),
-                          data.get("decoct_flag", "1"), data.get("decoct_fee", 0)))
-        for it in items:
-            db.execute("""INSERT INTO PrescriptionItem(presc_id,herb_id,dose_per_dose,decoct_type)
+        with conn.cursor() as cur:
+            cur.execute("""INSERT INTO Prescription(visit_id,doses,decoct_flag,decoct_fee)
                            VALUES (%s,%s,%s,%s)""",
-                       (pid, it["herb_id"], it["dose"], it.get("decoct_type", "同煎")))
-        db.call("sp_recalc_amount", (pid,))
+                        (data["visit_id"], data.get("doses", 7),
+                         data.get("decoct_flag", "1"), data.get("decoct_fee", 0)))
+            pid = cur.lastrowid
+            for it in items:
+                cur.execute("""INSERT INTO PrescriptionItem(presc_id,herb_id,dose_per_dose,decoct_type)
+                               VALUES (%s,%s,%s,%s)""",
+                            (pid, it["herb_id"], it["dose"], it.get("decoct_type", "同煎")))
+            cur.execute("CALL sp_recalc_amount(%s)", (pid,))
+        conn.commit()
         return jsonify(ok=True, presc_id=pid)
     except Exception as e:
+        conn.rollback()
         return jsonify(ok=False, msg=db_error(e)), 400
+    finally:
+        conn.close()
 
 
 @app.route("/prescription/<int:pid>")
