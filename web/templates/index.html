@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}工作台{% endblock %}
+{% block body %}
+<h1>工作台</h1>
+<p class="sub">今天要处理的方子、快过期的药材，都在这一页。</p>
+
+<div class="cards">
+  <div class="card"><div class="k">在册患者</div><div class="v">{{ stat.patients }}</div></div>
+  <div class="card"><div class="k">挂号记录</div><div class="v">{{ stat.regs }}</div></div>
+  <div class="card"><div class="k">处方</div><div class="v">{{ stat.prescs }}</div></div>
+  <div class="card gold"><div class="k">在用饮片</div><div class="v">{{ stat.herbs }}</div></div>
+</div>
+
+<div class="split" style="margin-top:18px">
+  <div class="panel">
+    <h3>进行中的处方 <a class="hint" href="{{ url_for('register') }}">去挂号 →</a></h3>
+    <table>
+      <thead><tr><th>处方</th><th>患者</th><th>医师</th><th>金额</th><th>状态</th></tr></thead>
+      <tbody>
+      {% for r in todo %}
+        <tr>
+          <td class="mono"><a href="{{ url_for('presc_detail', pid=r.presc_id) }}">#{{ r.presc_id }}</a></td>
+          <td>{{ r.patient_name }}</td>
+          <td>{{ r.doctor_name }}</td>
+          <td class="right">¥{{ '%.2f'|format(r.total_amount) }}</td>
+          <td><span class="tag {{ {'待审':'wait','已审':'audit','已调剂':'done'}.get(r.status,'ship') }}">{{ r.status }}</span></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="hint">暂无进行中的处方</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>近效期预警（90 天）</h3>
+    <table>
+      <thead><tr><th>饮片</th><th>批号</th><th class="right">剩余(g)</th><th class="right">剩余天数</th></tr></thead>
+      <tbody>
+      {% for w in warn %}
+        <tr>
+          <td>{{ w.herb_name }}</td>
+          <td class="mono">{{ w.batch_no }}</td>
+          <td class="right">{{ w.remain_qty }}</td>
+          <td class="right" style="color:{{ 'var(--danger)' if w.days_left < 30 else 'var(--warn)' }}">{{ w.days_left }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="hint">90 天内没有到期批次</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

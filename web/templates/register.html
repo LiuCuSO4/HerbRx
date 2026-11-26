@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}挂号{% endblock %}
+{% block body %}
+<h1>挂号</h1>
+<p class="sub">同一位医师同一天，号序不能重复——这条由数据库的唯一约束兜底，不靠页面检查。</p>
+
+<div class="panel" style="max-width:820px">
+  <form method="post">
+    <div class="form-grid">
+      <div>
+        <label>患者</label>
+        <select name="patient_id" required>
+          {% for p in pats %}
+          <option value="{{ p.patient_id }}">{{ p.patient_id }} · {{ p.patient_name }}（{{ p.sex }}）</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>医师</label>
+        <select name="doctor_id" required>
+          {% for d in docs %}
+          <option value="{{ d.doctor_id }}">{{ d.doctor_id }} · {{ d.doctor_name }} {{ d.title }}（{{ d.dept_name }}，挂号费 ¥{{ '%.2f'|format(d.reg_fee) }}）</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>就诊日期（留空=今天）</label>
+        <input type="date" name="visit_date">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" type="submit">挂号并去接诊</button>
+      <a class="btn ghost" href="{{ url_for('index') }}">返回工作台</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <h3>最近的挂号</h3>
+  <table>
+    <thead><tr><th>号</th><th>患者</th><th>医师</th><th>日期</th><th class="right">号序</th><th class="right">挂号费</th><th>状态</th><th></th></tr></thead>
+    <tbody id="regList"><tr><td colspan="8" class="hint">加载中…</td></tr></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+fetch('/api/registrations').then(r => r.json()).then(rows => {
+  const tb = document.getElementById('regList');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="8" class="hint">还没有挂号记录</td></tr>'; return; }
+  tb.innerHTML = rows.map(r => `
+    <tr>
+      <td class="mono">${r.reg_id}</td>
+      <td>${r.patient_name}</td>
+      <td>${r.doctor_name}</td>
+      <td>${r.visit_date}</td>
+      <td class="right">${r.seq_no}</td>
+      <td class="right">¥${Number(r.fee).toFixed(2)}</td>
+      <td><span class="tag ${r.status === '已就诊' ? 'done' : 'wait'}">${r.status}</span></td>
+      <td>${r.status === '已挂号' ? `<a href="/visit/${r.reg_id}">接诊</a>` : '—'}</td>
+    </tr>`).join('');
+}).catch(() => {});
+</script>
+{% endblock %}

@@ -1,0 +1,82 @@
+:root{
+  --ink:#1f2d24; --muted:#6b7c70; --line:#dbe4dc;
+  --brand:#1f5c3d; --brand-2:#2f7d55; --gold:#b08948;
+  --bg:#f6f8f5; --card:#fff; --danger:#a8352a; --warn:#b8791f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+a{color:var(--brand-2);text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;background:var(--brand);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.brand{display:flex;gap:12px;align-items:center;color:#fff}
+.brand:hover{text-decoration:none}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--gold);color:#22301f;
+  display:grid;place-items:center;font-weight:800;font-size:17px;letter-spacing:.5px}
+.brand-text{display:flex;flex-direction:column;font-weight:700;font-size:17px;line-height:1.25}
+.brand-text small{font-weight:400;font-size:11.5px;opacity:.8}
+.topbar nav a{color:#e8f3ea;margin-left:22px;font-size:14px}
+.topbar nav a:hover{color:#fff}
+main{max-width:1120px;margin:26px auto 60px;padding:0 20px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:26px 0 10px}
+.sub{color:var(--muted);margin:0 0 18px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:18px 0 30px}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card .k{color:var(--muted);font-size:12.5px}
+.card .v{font-size:28px;font-weight:700;color:var(--brand)}
+.card.gold .v{color:var(--gold)}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:18px}
+.panel h3{margin:0 0 12px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{background:#eef3ee;color:#3c5145;font-weight:600;font-size:12.5px;white-space:nowrap}
+tbody tr:hover{background:#fafcf9}
+.right{text-align:right}
+.mono{font-family:Consolas,"Courier New",monospace}
+
+.tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
+  border:1px solid transparent;white-space:nowrap}
+.tag.wait{background:#fdf3e3;color:#96601a;border-color:#f0dcb8}
+.tag.audit{background:#e8f1fb;color:#2b5f97;border-color:#c9dcf2}
+.tag.done{background:#e7f4ea;color:#22633c;border-color:#c7e3cf}
+.tag.ship{background:#eef0f4;color:#40566e;border-color:#d6dde6}
+.tag.back{background:#fdeaea;color:#a8352a;border-color:#f3c9c9}
+
+input,select,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #cfe3d6;border-color:var(--brand-2)}
+label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.form-grid .wide{grid-column:span 3}
+.btn{display:inline-block;padding:8px 18px;border-radius:8px;border:1px solid var(--brand);
+  background:var(--brand);color:#fff;cursor:pointer;font-size:13.5px}
+.btn:hover{background:var(--brand-2);text-decoration:none}
+.btn.ghost{background:#fff;color:var(--brand);border-color:var(--brand)}
+.btn.ghost:hover{background:#eef5ef}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#2a2113}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+
+.flash-wrap{margin-bottom:14px}
+.flash{padding:10px 14px;border-radius:9px;margin-bottom:8px;font-size:13.5px}
+.flash.ok{background:#e7f4ea;color:#22633c;border:1px solid #c7e3cf}
+.flash.err{background:#fdeaea;color:#a8352a;border:1px solid #f3c9c9}
+
+.items-table select{min-width:170px}
+.items-table input.qty{width:90px}
+.total-line{display:flex;justify-content:flex-end;gap:26px;margin-top:14px;font-size:14px}
+.total-line b{color:var(--brand);font-size:18px}
+.hint{color:var(--muted);font-size:12.5px}
+.split{display:grid;grid-template-columns:1.35fr .95fr;gap:18px;align-items:start}
+@media (max-width:900px){
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .form-grid{grid-template-columns:1fr}
+  .form-grid .wide{grid-column:span 1}
+  .split{grid-template-columns:1fr}
+}

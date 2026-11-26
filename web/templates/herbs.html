@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}饮片库存{% endblock %}
+{% block body %}
+<h1>饮片库存</h1>
+<p class="sub">库存挂在「批次」上，不在饮片字典上——同一味药不同批号效期不同，扣减按效期先进先出。</p>
+
+<div class="panel">
+  <h3>按饮片汇总</h3>
+  <table>
+    <thead><tr><th>编号</th><th>饮片</th><th class="right">元/克</th><th>毒性</th><th class="right">单剂上限</th>
+      <th class="right">总库存(g)</th><th>最近效期</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="mono">{{ r.herb_id }}</td>
+        <td>{{ r.herb_name }}</td>
+        <td class="right">{{ r.price_per_g }}</td>
+        <td>{% if r.toxicity_level > 0 %}<span class="tag back">毒</span>{% else %}<span class="hint">—</span>{% endif %}</td>
+        <td class="right">{{ r.max_dose or '—' }}</td>
+        <td class="right mono">{{ r.stock }}</td>
+        <td class="hint">{{ r.next_expire or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h3>批次明细（按效期排序，先到期先出）</h3>
+  <table>
+    <thead><tr><th>批号</th><th>饮片</th><th>产地</th><th class="right">入库</th><th class="right">剩余</th>
+      <th>入库日</th><th>失效日</th></tr></thead>
+    <tbody>
+    {% for b in batches %}
+      <tr>
+        <td class="mono">{{ b.batch_no }}</td>
+        <td>{{ b.herb_name }}</td>
+        <td class="hint">{{ b.origin or '—' }}</td>
+        <td class="right">{{ b.in_qty }}</td>
+        <td class="right mono">{{ b.remain_qty }}</td>
+        <td class="hint">{{ b.in_date }}</td>
+        <td class="hint">{{ b.expire_date }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

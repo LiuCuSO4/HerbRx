@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}患者{% endblock %}
+{% block body %}
+<h1>患者档案</h1>
+<p class="sub">一个患者一条记录，体质与过敏史会跟着处方走，开方时能看见。</p>
+
+<div class="split">
+  <div class="panel">
+    <h3>患者列表</h3>
+    <form method="get" style="display:flex;gap:10px;margin-bottom:12px">
+      <input name="kw" value="{{ kw }}" placeholder="按姓名或编号搜">
+      <button class="btn ghost" type="submit" style="white-space:nowrap">搜索</button>
+    </form>
+    <table>
+      <thead><tr><th>编号</th><th>姓名</th><th>性别</th><th>出生</th><th>体质</th><th>过敏</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="mono">{{ r.patient_id }}</td>
+          <td>{{ r.patient_name }}</td>
+          <td>{{ r.sex }}</td>
+          <td>{{ r.birth or '—' }}</td>
+          <td>{{ r.constitution or '—' }}</td>
+          <td class="hint">{{ r.allergy_note or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="hint">没有匹配的患者</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>新建档案</h3>
+    <form method="post" action="{{ url_for('patient_new') }}" class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div><label>患者编号</label><input name="patient_id" placeholder="P0000006" required></div>
+      <div><label>姓名</label><input name="patient_name" required></div>
+      <div><label>性别</label>
+        <select name="sex"><option>男</option><option>女</option></select>
+      </div>
+      <div><label>出生日期</label><input type="date" name="birth"></div>
+      <div><label>电话</label><input name="phone"></div>
+      <div><label>体质</label><input name="constitution" placeholder="阳虚质 / 气虚质…"></div>
+      <div class="wide"><label>过敏备注</label><input name="allergy_note"></div>
+      <div class="wide"><button class="btn" type="submit">保存档案</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

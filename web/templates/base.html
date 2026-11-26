@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HerbRx{% endblock %} · 中医门诊处方与中药代煎</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index') }}">
+    <span class="logo">Rx</span>
+    <span class="brand-text">HerbRx<small>中医门诊处方与中药代煎管理系统</small></span>
+  </a>
+  <nav>
+    <a href="{{ url_for('index') }}">工作台</a>
+    <a href="{{ url_for('patients') }}">患者</a>
+    <a href="{{ url_for('register') }}">挂号</a>
+    <a href="{{ url_for('herbs') }}">饮片库存</a>
+  </nav>
+</header>
+
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% if msgs %}
+      <div class="flash-wrap">
+      {% for cat, m in msgs %}
+        <div class="flash {{ cat }}">{{ m }}</div>
+      {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+
+<footer>
+  HerbRx · 数据库课程设计 · 业务规则由 MySQL 触发器与存储过程保证
+</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block script %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}出错了{% endblock %}
+{% block body %}
+<h1>出错了</h1>
+<div class="flash err">{{ msg }}</div>
+<p class="hint">如果提示里带 ERROR 1049 / 1146 / 1451，多半是库没建好或外键顺序不对，看 <span class="mono">docs/运行手册.md</span>。</p>
+<p><a class="btn ghost" href="{{ url_for('index') }}">回工作台</a></p>
+{% endblock %}

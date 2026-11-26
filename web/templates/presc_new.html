@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}开方{% endblock %}
+{% block body %}
+<h1>开方 · {{ v.patient_name }}</h1>
+<p class="sub">证型：{{ v.syndrome or '未填' }}　
+  {% if v.allergy_note %}<span style="color:var(--danger)">过敏：{{ v.allergy_note }}</span>{% endif %}</p>
+
+<div class="split">
+  <div class="panel">
+    <h3>处方明细</h3>
+    <table class="items-table">
+      <thead><tr><th>饮片</th><th>每剂(g)</th><th>煎法</th><th class="right">小计</th><th></th></tr></thead>
+      <tbody id="itemBody"></tbody>
+    </table>
+
+    <div class="btn-row">
+      <button class="btn ghost" onclick="addRow()">+ 加一味</button>
+    </div>
+
+    <div class="form-grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">
+      <div>
+        <label>剂数</label>
+        <input id="doses" type="number" min="1" max="30" value="7" oninput="recalc()">
+      </div>
+      <div>
+        <label>是否代煎</label>
+        <select id="decoctFlag" onchange="toggleFee()">
+          <option value="1">代煎（+21 元）</option>
+          <option value="0">自煎</option>
+        </select>
+      </div>
+      <div>
+        <label>代煎费</label>
+        <input id="decoctFee" type="number" step="0.01" value="21" readonly>
+      </div>
+    </div>
+
+    <div class="total-line">
+      <span>饮片合计 <b id="itemTotal">¥0.00</b></span>
+      <span>应收 <b id="grandTotal">¥0.00</b></span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" id="btnSubmit" onclick="submitPresc()">提交处方（进待审）</button>
+      <a class="btn ghost" href="{{ url_for('index') }}">返回</a>
+    </div>
+    <p class="hint">提交时如果命中配伍禁忌或毒性超量，数据库触发器会拒收，页面显示 MySQL 的中文原文。</p>
+  </div>
+
+  <div class="panel">
+    <h3>饮片目录</h3>
+    <p class="hint">带「毒」标记的有单剂上限，超量会被 R2 拦下。</p>
+    <table>
+      <thead><tr><th>编号</th><th>饮片</th><th class="right">元/克</th><th>限量</th></tr></thead>
+      <tbody>
+      {% for h in herbs %}
+        <tr>
+          <td class="mono">{{ h.herb_id }}</td>
+          <td>{{ h.herb_name }}
+            {% if h.toxicity_level > 0 %}<span class="tag back">毒</span>{% endif %}</td>
+          <td class="right">{{ h.price_per_g }}</td>
+          <td class="hint">{% if h.max_dose %}{{ h.max_dose }} g{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+const HERBS = {{ herbs|tojson }};
+const VISIT_ID = {{ v.visit_id }};
+let seq = 0;
+
+function herbOptions(sel) {
+  return HERBS.map(h =>
+    `<option value="${h.herb_id}" ${h.herb_id === sel ? 'selected' : ''}>${h.herb_name}（${h.herb_id}）</option>`
+  ).join('');
+}
+
+function addRow(herbId, dose, type) {
+  seq++;
+  const tb = document.getElementById('itemBody');
+  const tr = document.createElement('tr');
+  tr.dataset.row = seq;
+  tr.innerHTML = `
+    <td><select class="herb" onchange="recalc()">${herbOptions(herbId)}</select></td>
+    <td><input class="qty dose" type="number" min="0.5" step="0.5" value="${dose || 10}" oninput="recalc()"></td>
+    <td><select class="dtype">
+      ${['同煎','先煎','后下','包煎','烊化'].map(t =>
+        `<option ${t === (type || '同煎') ? 'selected' : ''}>${t}</option>`).join('')}
+    </select></td>
+    <td class="right mono sub">¥0.00</td>
+    <td><button class="btn ghost" style="padding:2px 10px" onclick="this.closest('tr').remove();recalc()">删</button></td>`;
+  tb.appendChild(tr);
+  recalc();
+}
+
+function priceOf(id) {
+  const h = HERBS.find(x => x.herb_id === id);
+  return h ? Number(h.price_per_g) : 0;
+}
+
+function recalc() {
+  const doses = Number(document.getElementById('doses').value || 1);
+  let total = 0;
+  document.querySelectorAll('#itemBody tr').forEach(tr => {
+    const id = tr.querySelector('.herb').value;
+    const dose = Number(tr.querySelector('.dose').value || 0);
+    const sub = dose * doses * priceOf(id);
+    total += sub;
+    tr.querySelector('.sub').textContent = '¥' + sub.toFixed(2);
+  });
+  const fee = Number(document.getElementById('decoctFee').value || 0);
+  document.getElementById('itemTotal').textContent = '¥' + total.toFixed(2);
+  document.getElementById('grandTotal').textContent = '¥' + (total + fee).toFixed(2);
+}
+
+function toggleFee() {
+  const f = document.getElementById('decoctFlag').value === '1' ? 21 : 0;
+  document.getElementById('decoctFee').value = f;
+  recalc();
+}
+
+async function submitPresc() {
+  const items = [...document.querySelectorAll('#itemBody tr')].map(tr => ({
+    herb_id: tr.querySelector('.herb').value,
+    dose: Number(tr.querySelector('.dose').value || 0),
+    decoct_type: tr.querySelector('.dtype').value
+  }));
+  if (!items.length) { toast('至少要加一味药', false); return; }
+  const btn = document.getElementById('btnSubmit');
+  btn.disabled = true;
+  const r = await postJSON('/api/prescriptions', {
+    visit_id: VISIT_ID,
+    doses: Number(document.getElementById('doses').value || 7),
+    decoct_flag: document.getElementById('decoctFlag').value,
+    decoct_fee: Number(document.getElementById('decoctFee').value || 0),
+    items
+  });
+  btn.disabled = false;
+  if (r.ok) { location.href = '/prescription/' + r.presc_id; }
+  else { toast('提交被拒绝：' + r.msg, false); }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  // 默认给一个经典方：黄芪 30 / 当归 10 / 甘草 6
+  addRow('H00022', 30, '同煎');
+  addRow('H00011', 10, '同煎');
+  addRow('H00001', 6, '同煎');
+});
+</script>
+{% endblock %}

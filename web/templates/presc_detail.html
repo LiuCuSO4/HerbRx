@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}处方 #{{ p.presc_id }}{% endblock %}
+{% block body %}
+<h1>处方 #{{ p.presc_id }}
+  <span class="tag {{ {'待审':'wait','已审':'audit','已调剂':'done','已煎':'done','已发货':'ship','已退':'back'}.get(p.status) }}">{{ p.status }}</span>
+</h1>
+<p class="sub">{{ p.patient_name }}（{{ p.sex }}）· {{ p.doctor_name }} · 证型 {{ p.syndrome or '—' }}
+  · {{ p.created_at }}</p>
+
+<div class="split">
+  <div class="panel">
+    <h3>明细（{{ items|length }} 味，{{ p.doses }} 剂）</h3>
+    <table>
+      <thead><tr><th>饮片</th><th>每剂(g)</th><th>煎法</th><th class="right">单价</th><th class="right">小计</th></tr></thead>
+      <tbody>
+      {% for i in items %}
+        <tr>
+          <td>{{ i.herb_name }}{% if i.toxicity_level > 0 %} <span class="tag back">毒</span>{% endif %}</td>
+          <td>{{ i.dose_per_dose }}</td>
+          <td>{{ i.decoct_type }}</td>
+          <td class="right">{{ i.price_per_g }}</td>
+          <td class="right mono">{{ '%.2f'|format(i.subtotal) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="total-line">
+      <span>饮片 {{ '%.2f'|format(chk.item_total) }}</span>
+      <span>代煎 {{ '%.2f'|format(chk.decoct_fee) }}</span>
+      <span>合计 <b>¥{{ '%.2f'|format(chk.total_amount) }}</b></span>
+    </div>
+    {% if chk.diff == 0 %}
+      <p class="hint">对账：视图 v_presc_amount 的差额 = 0.00，金额一致。</p>
+    {% else %}
+      <p class="hint" style="color:var(--danger)">对账异常：差额 {{ chk.diff }}</p>
+    {% endif %}
+
+    <div class="btn-row" id="actions">
+      {% if p.status == '待审' %}
+        <button class="btn" onclick="act('audit')">审方通过</button>
+      {% elif p.status == '已审' %}
+        <button class="btn" onclick="act('dispense')">调剂（按批号扣库存）</button>
+      {% elif p.status == '已调剂' %}
+        <button class="btn" onclick="act('decoct')">代煎并质检</button>
+      {% elif p.status == '已煎' %}
+        <button class="btn" onclick="act('deliver')">发货</button>
+      {% endif %}
+      <a class="btn ghost" href="{{ url_for('index') }}">返回工作台</a>
+    </div>
+    <p class="hint" id="tip">
+      规则说明：状态只能 待审 → 已审 → 已调剂 → 已煎 → 已发货，跳级会被触发器拒绝。
+    </p>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h3>代煎批次</h3>
+      <table>
+        <thead><tr><th>批号</th><th class="right">袋数</th><th>质检</th></tr></thead>
+        <tbody>
+        {% for d in dec %}
+          <tr><td class="mono">{{ d.machine_no }}-{{ d.dec_id }}</td>
+              <td class="right">{{ d.bags }}</td>
+              <td><span class="tag {{ 'done' if d.qc_result=='合格' else 'wait' }}">{{ d.qc_result }}</span></td></tr>
+        {% else %}
+          <tr><td colspan="3" class="hint">还没煎</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3>库存流水（这张方子扣的）</h3>
+      <table>
+        <thead><tr><th>饮片</th><th>批号</th><th class="right">变动(g)</th></tr></thead>
+        <tbody>
+        {% for l in logs %}
+          <tr><td>{{ l.herb_name }}</td>
+              <td class="mono">{{ l.batch_no }}</td>
+              <td class="right" style="color:var(--danger)">{{ l.change_qty }}</td></tr>
+        {% else %}
+          <tr><td colspan="3" class="hint">还没调剂</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+async function act(kind) {
+  const r = await postJSON('/api/prescription/{{ p.presc_id }}/' + kind, {});
+  if (r.ok) { toast(r.msg); setTimeout(() => location.reload(), 700); }
+  else { toast(r.msg, false); }
+}
+</script>
+{% endblock %}

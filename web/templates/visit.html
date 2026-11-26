@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}接诊{% endblock %}
+{% block body %}
+<h1>接诊</h1>
+<p class="sub">{{ reg.patient_name }}（{{ reg.sex }}，{{ reg.constitution or '体质未记录' }}）
+  · {{ reg.doctor_name }} · {{ reg.visit_date }} 第 {{ reg.seq_no }} 号</p>
+
+{% if reg.allergy_note %}
+<div class="flash err">过敏史：{{ reg.allergy_note }}（开方前先确认）</div>
+{% endif %}
+
+<div class="panel" style="max-width:820px">
+  <form method="post">
+    <div class="form-grid">
+      <div><label>舌象</label><input name="tongue" placeholder="舌淡红苔薄白"></div>
+      <div><label>脉象</label><input name="pulse" placeholder="脉弦细"></div>
+      <div><label>中医证型</label><input name="syndrome" placeholder="肝阳上亢"></div>
+      <div class="wide"><label>西医诊断</label><input name="western_dx" placeholder="高血压 2 级"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" type="submit">保存接诊，去开方</button>
+      <a class="btn ghost" href="{{ url_for('index') }}">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
