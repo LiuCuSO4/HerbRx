@@ -192,3 +192,8 @@ CREATE TABLE Incompatible(
   CONSTRAINT ck_inc_kind CHECK (kind IN ('十八反','十九畏')),
   CONSTRAINT ck_inc_diff CHECK (herb_a <> herb_b)
 ) ENGINE=InnoDB COMMENT='配伍禁忌';
+
+-- 14 查询索引：明细与流水按「追溯」「统计」两类查询各补一个
+CREATE INDEX idx_item_herb ON PrescriptionItem(herb_id);   -- 这味药都开给谁（药材追溯）
+CREATE INDEX idx_log_time  ON StockLog(oper_time);         -- 按天/按类型统计流水
+CREATE INDEX idx_reg_date  ON Registration(visit_date);    -- 当日门诊量、医师排班
