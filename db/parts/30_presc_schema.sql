@@ -1,8 +1,8 @@
 -- =============================================================
 --  HerbRx · db/parts/30_presc_schema.sql
---  模块 C：处方、调剂与配送（4 张表）
+--  模块 C：处方、调剂、配送与复诊（5 张表）
 --      Prescription 处方 / PrescriptionItem 处方明细
---      DecoctionBatch 代煎批次 / Delivery 配送
+--      DecoctionBatch 代煎批次 / Delivery 配送 / FollowUp 复诊提醒
 --  负责人：刘宇航
 --  依赖：模块 A（Prescription.visit_id → Visit）
 --        模块 B（PrescriptionItem.herb_id → Herb）
@@ -73,3 +73,20 @@ CREATE TABLE Delivery(
 
 -- 这味药都开给谁（药材追溯）
 CREATE INDEX idx_item_herb ON PrescriptionItem(herb_id);
+
+-- C5 复诊提醒（一次接诊只约定一次复诊，所以 visit_id 加唯一约束）
+--    到期判定不在这里做，交给视图 v_followup_due：7 天内到期且仍「待提醒」的才要回访
+CREATE TABLE FollowUp(
+  follow_id     BIGINT       AUTO_INCREMENT PRIMARY KEY,
+  visit_id      BIGINT       NOT NULL,
+  next_date     DATE         NOT NULL COMMENT '约定复诊日期',
+  remind_status VARCHAR(4)   NOT NULL DEFAULT '待提醒',
+  note          VARCHAR(100) COMMENT '医嘱摘要，回访时提醒患者',
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_follow_visit FOREIGN KEY (visit_id) REFERENCES Visit(visit_id) ON DELETE CASCADE,
+  CONSTRAINT uk_follow_visit UNIQUE (visit_id),
+  CONSTRAINT ck_follow_status CHECK (remind_status IN ('待提醒','已提醒','已复诊','已取消'))
+) ENGINE=InnoDB COMMENT='复诊提醒';
+
+-- 到期回访按日期排，单独给一个索引
+CREATE INDEX idx_follow_date ON FollowUp(next_date, remind_status);
