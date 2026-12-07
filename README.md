@@ -40,6 +40,13 @@ mysql -u root -p --table --force < db/05_tests.sql   # 十条规则自测
 | R4 | 处方状态不可跳级 | `trg_presc_bu` |
 | R5 | 金额 = 明细小计 + 代煎费 | `trg_item_bi` + `sp_recalc_amount` + `v_presc_amount` 对账 |
 
+## 数据模型
+
+![E-R 图](docs/img/er.png)
+
+13 张实体表 + 1 张配伍禁忌对照表；横向读即主链「科室 → 医师 → 挂号 → 接诊 → 处方 → 明细」，
+右侧是复诊与库存两条侧链。逐表字段、约束与索引见 [`docs/数据库设计说明.md`](docs/数据库设计说明.md)。
+
 ## 目录
 
 ```
