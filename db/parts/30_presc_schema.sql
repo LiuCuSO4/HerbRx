@@ -3,7 +3,7 @@
 --  模块 C：处方、调剂、配送与复诊（5 张表）
 --      Prescription 处方 / PrescriptionItem 处方明细
 --      DecoctionBatch 代煎批次 / Delivery 配送 / FollowUp 复诊提醒
---  负责人：刘宇航
+--  负责人：刘宇航（处方 / 调剂 / 复诊）、罗钰翔（DecoctionBatch / Delivery）
 --  依赖：模块 A（Prescription.visit_id → Visit）
 --        模块 B（PrescriptionItem.herb_id → Herb）
 --  所以本文件必须在 10/20 之后执行

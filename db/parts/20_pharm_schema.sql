@@ -3,7 +3,7 @@
 --  模块 B：药房与库存（4 张表）
 --      Herb 饮片字典 / HerbBatch 饮片批次
 --      StockLog 库存流水 / Incompatible 配伍禁忌
---  负责人：罗钰翔
+--  负责人：卢义（Herb / HerbBatch / StockLog；Incompatible 由组长刘宇航负责约束与触发器）
 --  依赖：只有 00_create.sql
 --  被依赖：处方模块（PrescriptionItem 引用 Herb）
 -- =============================================================
