@@ -16,6 +16,9 @@
 ## 快速运行
 
 ```bash
+# Windows 一键重建（按顺序建库 → 基础数据 → 触发器/存储过程/视图 → 演示剧本）
+db\rebuild.bat
+# 或手动按顺序执行（等价的三个脚本）
 mysql -u root -p < db/01_schema.sql
 mysql -u root -p < db/02_seed.sql
 mysql -u root -p < db/03_rules.sql
@@ -23,8 +26,8 @@ mysql -u root -p < db/03_rules.sql
 pip install -r backend/requirements.txt
 python backend/app.py          # http://127.0.0.1:5000
 
-mysql -u root -p --force  < db/04_demo.sql     # 七幕演示
-mysql -u root -p --table --force < db/05_tests.sql   # 十条规则自测
+mysql -u root -p --force  < db/04_demo.sql     # 八幕演示（第 8 幕为复诊提醒）
+mysql -u root -p --table --force < db/05_tests.sql   # 十三条规则自测（T11~T13 为复诊提醒）
 ```
 
 连接默认 `127.0.0.1:3306 / root / 123456 / herb_rx`，可用 `HERBRX_HOST`、`HERBRX_PORT`、
@@ -39,6 +42,9 @@ mysql -u root -p --table --force < db/05_tests.sql   # 十条规则自测
 | R3 | 按克 FIFO 扣批次，不足整单回滚 | `sp_dispense` + 事务 |
 | R4 | 处方状态不可跳级 | `trg_presc_bu` |
 | R5 | 金额 = 明细小计 + 代煎费 | `trg_item_bi` + `sp_recalc_amount` + `v_presc_amount` 对账 |
+
+复诊提醒（模块 C）：`FollowUp` 挂在接诊上（`UNIQUE(visit_id)`，一次接诊只约定一次）；
+视图 `v_followup_due` 列出 7 天内待回访的约定，`/followups` 页面可新增约定、标记已提醒/已复诊/已取消。
 
 ## 数据模型
 
