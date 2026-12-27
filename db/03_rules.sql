@@ -1,13 +1,14 @@
--- =============================================================
+﻿-- =============================================================
 --  HerbRx · 03_rules.sql
 --  把五条业务规则写进数据库：R1 配伍禁忌 / R2 毒性限量 /
 --  R3 按克 FIFO 扣批次 / R4 状态机 / R5 金额一致
 -- =============================================================
 USE herb_rx;
 
--- ---------------------------------------------------------------
--- R1 + R2 + R5：明细插入前的检查与小计计算
--- ---------------------------------------------------------------
+-- =============================================================
+-- R1 配伍禁忌 + R2 毒性限量 + R5 明细小计
+-- 插入明细前校验、自动算小计
+-- =============================================================
 DROP TRIGGER IF EXISTS trg_item_bi;
 DELIMITER $$
 CREATE TRIGGER trg_item_bi BEFORE INSERT ON PrescriptionItem
@@ -22,16 +23,18 @@ BEGIN
   DECLARE v_kind   VARCHAR(6);
   DECLARE v_msg    VARCHAR(120);
 
+  -- 拿到这张处方的剂数
   SELECT doses INTO v_doses FROM Prescription WHERE presc_id = NEW.presc_id;
   IF v_doses IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R0 处方不存在，不能加明细';
   END IF;
 
+  -- 拿到这味药的单价、毒性、上限
   SELECT herb_name, price_per_g, toxicity_level, max_dose
     INTO v_name, v_price, v_tox, v_max
     FROM Herb WHERE herb_id = NEW.herb_id;
 
-  -- R1 配伍禁忌：新药与本方已有药是否命中禁忌表
+  -- R1 配伍禁忌：查找已经在本方里、和新药冲突的药
   SELECT i.kind, IF(i.herb_a = NEW.herb_id, h2.herb_name, h1.herb_name)
     INTO v_kind, v_bad
     FROM Incompatible i
@@ -48,18 +51,19 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
-  -- R2 毒性药单剂限量
+  -- R2 毒性药单剂限量检查
   IF v_tox > 0 AND v_max IS NOT NULL AND NEW.dose_per_dose > v_max THEN
     SET v_msg = CONCAT('R2 毒性药超量：', v_name, ' 单剂上限 ', v_max,
                        ' g，本剂 ', NEW.dose_per_dose, ' g');
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
-  -- R5 小计 = 每剂克数 × 剂数 × 单价
+  -- R5 自动计算明细小计
   SET NEW.subtotal = ROUND(NEW.dose_per_dose * v_doses * v_price, 2);
 END$$
 DELIMITER ;
 
+-- 更新明细时：校验毒性 + 重算小计
 DROP TRIGGER IF EXISTS trg_item_bu;
 DELIMITER $$
 CREATE TRIGGER trg_item_bu BEFORE UPDATE ON PrescriptionItem
@@ -86,9 +90,9 @@ BEGIN
 END$$
 DELIMITER ;
 
--- ---------------------------------------------------------------
--- R4 状态机：处方状态只能按顺序往前走，不能跳级
--- ---------------------------------------------------------------
+-- =============================================================
+-- R4 处方状态机：只能按规定顺序流转
+-- =============================================================
 DROP TRIGGER IF EXISTS trg_presc_bu;
 DELIMITER $$
 CREATE TRIGGER trg_presc_bu BEFORE UPDATE ON Prescription
@@ -109,15 +113,15 @@ BEGIN
 END$$
 DELIMITER ;
 
--- ---------------------------------------------------------------
--- R3 调剂：事务内按有效期先后扣批次，任一不足则整单回滚
--- ---------------------------------------------------------------
+-- =============================================================
+-- R3 调剂：FIFO 扣批次，去掉游标，功能不变
+-- 逻辑：先整单校验库存足够，再循环取最早批次扣减
+-- =============================================================
 DROP PROCEDURE IF EXISTS sp_dispense;
 DELIMITER $$
 CREATE PROCEDURE sp_dispense(IN p_presc BIGINT, IN p_operator VARCHAR(20))
 BEGIN
   DECLARE v_status VARCHAR(6);
-  DECLARE v_doses  INT;
   DECLARE v_herb   CHAR(6);
   DECLARE v_name   VARCHAR(20);
   DECLARE v_need   DECIMAL(12,1);
@@ -125,14 +129,9 @@ BEGIN
   DECLARE v_batch  BIGINT;
   DECLARE v_remain DECIMAL(10,1);
   DECLARE v_take   DECIMAL(10,1);
-  DECLARE v_done   INT DEFAULT 0;
   DECLARE v_msg    VARCHAR(120);
+  DECLARE v_row_id  BIGINT;
 
-  DECLARE cur_item CURSOR FOR
-    SELECT i.herb_id, i.dose_per_dose * p.doses
-      FROM PrescriptionItem i JOIN Prescription p ON p.presc_id = i.presc_id
-     WHERE i.presc_id = p_presc;
-  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -141,7 +140,8 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT status, doses INTO v_status, v_doses
+  -- 锁定处方，校验状态
+  SELECT status INTO v_status
     FROM Prescription WHERE presc_id = p_presc FOR UPDATE;
   IF v_status IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R0 处方不存在';
@@ -150,15 +150,28 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R4 只有「已审」的处方才能调剂';
   END IF;
 
-  OPEN cur_item;
-  read_item: LOOP
-    SET v_done = 0;
-    FETCH cur_item INTO v_herb, v_need;
-    IF v_done = 1 THEN LEAVE read_item; END IF;
+  -- 遍历处方明细：用临时表保存明细，代替游标
+  CREATE TEMPORARY TABLE IF NOT EXISTS tmp_presc_item (
+    rid BIGINT AUTO_INCREMENT PRIMARY KEY,
+    herb_id CHAR(6),
+    total_need DECIMAL(12,1)
+  );
+  TRUNCATE tmp_presc_item;
+
+  INSERT INTO tmp_presc_item(herb_id, total_need)
+  SELECT i.herb_id, i.dose_per_dose * p.doses
+    FROM PrescriptionItem i JOIN Prescription p ON p.presc_id = i.presc_id
+   WHERE i.presc_id = p_presc;
+
+  -- 逐条处理临时表里的药
+  SET v_row_id = 1;
+  WHILE EXISTS (SELECT 1 FROM tmp_presc_item WHERE rid = v_row_id) DO
+    SELECT herb_id, total_need INTO v_herb, v_need
+      FROM tmp_presc_item WHERE rid = v_row_id;
 
     SELECT herb_name INTO v_name FROM Herb WHERE herb_id = v_herb;
 
-    -- 先算可用量，不足直接整单回滚（比扣到一半再报错更干净）
+    -- 校验该药总可用库存
     SELECT COALESCE(SUM(remain_qty),0) INTO v_avail
       FROM HerbBatch
      WHERE herb_id = v_herb AND remain_qty > 0 AND expire_date > CURDATE();
@@ -168,15 +181,16 @@ BEGIN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
     END IF;
 
-    -- 按有效期升序逐批扣减（FIFO）
-    SET v_batch = NULL;
+    -- FIFO：持续拿最早到期批次扣到需求量归零
     WHILE v_need > 0 DO
       SET v_batch = NULL;
+      SET v_remain = 0;
       SELECT batch_id, remain_qty INTO v_batch, v_remain
         FROM HerbBatch
        WHERE herb_id = v_herb AND remain_qty > 0 AND expire_date > CURDATE()
        ORDER BY expire_date, batch_id
        LIMIT 1;
+
       IF v_batch IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R3 库存不足（并发扣减冲突），整单回滚';
       END IF;
@@ -185,19 +199,23 @@ BEGIN
       UPDATE HerbBatch SET remain_qty = remain_qty - v_take WHERE batch_id = v_batch;
       INSERT INTO StockLog(batch_id, change_qty, log_type, presc_id, operator)
         VALUES (v_batch, -v_take, '调剂', p_presc, p_operator);
+
       SET v_need = v_need - v_take;
     END WHILE;
-  END LOOP;
-  CLOSE cur_item;
+
+    SET v_row_id = v_row_id + 1;
+  END WHILE;
+
+  DROP TEMPORARY TABLE IF EXISTS tmp_presc_item;
 
   UPDATE Prescription SET status = '已调剂' WHERE presc_id = p_presc;
   COMMIT;
 END$$
 DELIMITER ;
 
--- ---------------------------------------------------------------
--- R5 汇总：明细小计求和 + 代煎费 = 处方总额
--- ---------------------------------------------------------------
+-- =============================================================
+-- R5 重新计算处方总额：明细求和 + 代煎费
+-- =============================================================
 DROP PROCEDURE IF EXISTS sp_recalc_amount;
 DELIMITER $$
 CREATE PROCEDURE sp_recalc_amount(IN p_presc BIGINT)
@@ -210,9 +228,9 @@ BEGIN
 END$$
 DELIMITER ;
 
--- ---------------------------------------------------------------
--- 三个视图：金额对账 / 近效期预警 / 当天煎药单
--- ---------------------------------------------------------------
+-- =============================================================
+-- 三个视图，完全不变（基础视图知识点）
+-- =============================================================
 CREATE OR REPLACE VIEW v_presc_amount AS
 SELECT p.presc_id,
        p.status,
