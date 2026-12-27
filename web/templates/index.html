@@ -51,4 +51,25 @@
     </table>
   </div>
 </div>
+
+<div class="panel">
+  <h3>近 7 天复诊提醒 <a class="hint" href="{{ url_for('followups') }}">全部 →</a></h3>
+  <table>
+    <thead><tr><th>患者</th><th>电话</th><th>医师</th><th>复诊日期</th><th class="right">剩余天数</th><th>医嘱摘要</th></tr></thead>
+    <tbody>
+    {% for f in due %}
+      <tr>
+        <td>{{ f.patient_name }}</td>
+        <td class="hint">{{ f.phone or '—' }}</td>
+        <td>{{ f.doctor_name }}</td>
+        <td class="hint">{{ f.next_date }}</td>
+        <td class="right" style="color:{{ 'var(--danger)' if f.days_left < 0 else 'var(--warn)' }}">{{ f.days_left }}</td>
+        <td class="hint">{{ f.note or '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="hint">7 天内没有待回访的复诊约定</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

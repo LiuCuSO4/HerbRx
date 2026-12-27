@@ -85,6 +85,27 @@
         </tbody>
       </table>
     </div>
+
+    <div class="panel">
+      <h3>复诊约定</h3>
+      {% if follow %}
+        <p class="hint">复诊日期 {{ follow.next_date }} ·
+          <span class="tag {{ {'待提醒':'wait','已提醒':'audit','已复诊':'done','已取消':'ship'}.get(follow.remind_status,'ship') }}">{{ follow.remind_status }}</span>
+        </p>
+        <p class="hint">{{ follow.note or '' }}</p>
+        <a class="hint" href="{{ url_for('followups') }}">去复诊提醒页处理 →</a>
+      {% else %}
+        <div class="form-grid">
+          <div><label>复诊日期</label><input type="date" id="fdate"></div>
+          <div class="wide"><label>医嘱摘要</label>
+            <input type="text" id="fnote" placeholder="如：按期复诊，继续调理"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="addFollow()">约定复诊</button>
+        </div>
+        <p class="hint">一次接诊只能约定一次复诊（UNIQUE(visit_id)）。</p>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endblock %}
@@ -93,6 +114,15 @@
 <script>
 async function act(kind) {
   const r = await postJSON('/api/prescription/{{ p.presc_id }}/' + kind, {});
+  if (r.ok) { toast(r.msg); setTimeout(() => location.reload(), 700); }
+  else { toast(r.msg, false); }
+}
+async function addFollow() {
+  const next_date = document.getElementById('fdate').value;
+  const note = document.getElementById('fnote').value;
+  const r = await postJSON('/api/followup/new', {
+    visit_id: {{ p.visit_id }}, next_date: next_date, note: note
+  });
   if (r.ok) { toast(r.msg); setTimeout(() => location.reload(), 700); }
   else { toast(r.msg, false); }
 }

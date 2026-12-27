@@ -53,7 +53,9 @@ def index():
          WHERE b.remain_qty > 0 AND b.expire_date <= DATE_ADD(CURDATE(), INTERVAL 90 DAY)
          ORDER BY b.expire_date LIMIT 6
     """)
-    return render_template("index.html", stat=stat, todo=todo, warn=warn)
+    due = db.query("""SELECT * FROM v_followup_due
+                       ORDER BY days_left, follow_id LIMIT 6""")
+    return render_template("index.html", stat=stat, todo=todo, warn=warn, due=due)
 
 
 # --------------------------------------------------------------- 患者
@@ -219,8 +221,9 @@ def presc_detail(pid):
                          FROM StockLog s JOIN HerbBatch b ON b.batch_id=s.batch_id
                          JOIN Herb h ON h.herb_id=b.herb_id
                         WHERE s.presc_id=%s ORDER BY s.log_id""", (pid,))
+    follow = db.query_one("SELECT * FROM FollowUp WHERE visit_id=%s", (p["visit_id"],))
     return render_template("presc_detail.html", p=p, items=items, chk=chk,
-                           dec=dec, logs=logs)
+                           dec=dec, logs=logs, follow=follow)
 
 
 @app.route("/api/prescription/<int:pid>/audit", methods=["POST"])
@@ -297,6 +300,69 @@ def herbs():
          WHERE b.remain_qty>0 ORDER BY b.expire_date LIMIT 30
     """)
     return render_template("herbs.html", rows=rows, batches=batches)
+
+
+# --------------------------------------------------------------- 复诊提醒
+@app.route("/followups")
+def followups():
+    due = db.query("""SELECT * FROM v_followup_due
+                       ORDER BY days_left, follow_id""")
+    rows = db.query("""
+        SELECT f.follow_id, f.visit_id, f.next_date, f.remind_status, f.note,
+               DATEDIFF(f.next_date, CURDATE()) AS days_left,
+               pa.patient_id, pa.patient_name, pa.phone, d.doctor_name
+          FROM FollowUp f
+          JOIN Visit v        ON v.visit_id = f.visit_id
+          JOIN Registration r ON r.reg_id   = v.reg_id
+          JOIN Patient pa     ON pa.patient_id = r.patient_id
+          JOIN Doctor d       ON d.doctor_id   = r.doctor_id
+         ORDER BY f.next_date, f.follow_id
+    """)
+    # 还没约定过复诊的接诊记录，供新增表单选择
+    visits = db.query("""
+        SELECT v.visit_id, v.syndrome, r.visit_date, pa.patient_id, pa.patient_name
+          FROM Visit v
+          JOIN Registration r ON r.reg_id = v.reg_id
+          JOIN Patient pa     ON pa.patient_id = r.patient_id
+         WHERE NOT EXISTS (SELECT 1 FROM FollowUp f WHERE f.visit_id = v.visit_id)
+         ORDER BY v.visit_id DESC LIMIT 30
+    """)
+    return render_template("followups.html", due=due, rows=rows, visits=visits)
+
+
+@app.route("/api/followup/new", methods=["POST"])
+def api_followup_new():
+    data = request.get_json(silent=True) or {}
+    visit_id = data.get("visit_id")
+    next_date = (data.get("next_date") or "").strip()
+    note = (data.get("note") or "").strip() or None
+    if not visit_id or not next_date:
+        return jsonify(ok=False, msg="请选择接诊记录并填写复诊日期"), 400
+    try:
+        db.execute("""INSERT INTO FollowUp(visit_id, next_date, note)
+                      VALUES (%s, %s, %s)""", (int(visit_id), next_date, note))
+        return jsonify(ok=True, msg="已约定复诊")
+    except Exception as e:
+        if getattr(e, "args", [None])[0] == 1062:
+            return jsonify(ok=False, msg="该接诊已约定过复诊（UNIQUE(visit_id)）"), 400
+        return jsonify(ok=False, msg=db_error(e)), 400
+
+
+@app.route("/api/followup/<int:fid>/status", methods=["POST"])
+def api_followup_status(fid):
+    data = request.get_json(silent=True) or {}
+    status = data.get("status")
+    if status not in ("待提醒", "已提醒", "已复诊", "已取消"):
+        return jsonify(ok=False, msg="非法的复诊状态"), 400
+    try:
+        row = db.query_one("SELECT follow_id FROM FollowUp WHERE follow_id=%s", (fid,))
+        if not row:
+            return jsonify(ok=False, msg="复诊记录不存在"), 404
+        db.execute("UPDATE FollowUp SET remind_status=%s WHERE follow_id=%s",
+                   (status, fid))
+        return jsonify(ok=True, msg=f"复诊状态已改为「{status}」")
+    except Exception as e:
+        return jsonify(ok=False, msg=db_error(e)), 400
 
 
 @app.errorhandler(500)
