@@ -1,5 +1,5 @@
 -- =============================================================
---  HerbRx · 04_demo.sql  七幕演示剧本
+--  HerbRx · 04_demo.sql  八幕演示剧本（第 8 幕为复诊提醒）
 --  用法：mysql -u root -p --force < db/04_demo.sql
 --  带「>>> 预期」的行会故意报错（45000），--force 下不会中断剧本
 -- =============================================================
@@ -102,3 +102,14 @@ SELECT p.presc_id AS 处方, p.status AS 状态, p.total_amount AS 金额,
   LEFT JOIN DecoctionBatch d ON d.presc_id=p.presc_id
   LEFT JOIN Delivery dl ON dl.presc_id=p.presc_id
  WHERE p.presc_id=@p;
+
+-- ---------------------------------------------------------------
+-- 第 8 幕 复诊提醒：约定 3 天后复诊，进 v_followup_due 待回访
+-- ---------------------------------------------------------------
+INSERT INTO FollowUp(visit_id, next_date, note)
+VALUES (@visit, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '按期复诊，继续调理');
+SELECT '第 8 幕 复诊提醒：7 天内待回访' AS scene;
+SELECT patient_name AS 患者, doctor_name AS 医师, next_date AS 复诊日期,
+       days_left AS 剩余天数, note AS 医嘱
+  FROM v_followup_due
+ WHERE visit_id = @visit;

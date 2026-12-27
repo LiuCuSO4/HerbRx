@@ -1,4 +1,4 @@
-﻿-- =============================================================
+-- =============================================================
 --  HerbRx · 03_rules.sql
 --  把五条业务规则写进数据库：R1 配伍禁忌 / R2 毒性限量 /
 --  R3 按克 FIFO 扣批次 / R4 状态机 / R5 金额一致
@@ -229,7 +229,7 @@ END$$
 DELIMITER ;
 
 -- =============================================================
--- 三个视图，完全不变（基础视图知识点）
+-- 四个视图（基础视图知识点）
 -- =============================================================
 CREATE OR REPLACE VIEW v_presc_amount AS
 SELECT p.presc_id,
@@ -257,3 +257,17 @@ SELECT p.presc_id, p.decoct_flag, p.doses,
   FROM Prescription p JOIN PrescriptionItem i ON i.presc_id = p.presc_id
  WHERE DATE(p.created_at) = CURDATE()
  GROUP BY p.presc_id, p.decoct_flag, p.doses;
+
+-- 复诊提醒：7 天内到期（含已逾期）且仍「待提醒」的才要回访
+CREATE OR REPLACE VIEW v_followup_due AS
+SELECT f.follow_id, f.visit_id, f.next_date, f.note,
+       DATEDIFF(f.next_date, CURDATE()) AS days_left,
+       r.patient_id, pa.patient_name, pa.phone,
+       d.doctor_id, d.doctor_name
+  FROM FollowUp f
+  JOIN Visit v        ON v.visit_id = f.visit_id
+  JOIN Registration r ON r.reg_id   = v.reg_id
+  JOIN Patient pa     ON pa.patient_id = r.patient_id
+  JOIN Doctor d       ON d.doctor_id   = r.doctor_id
+ WHERE f.remind_status = '待提醒'
+   AND f.next_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY);

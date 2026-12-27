@@ -77,3 +77,20 @@ INSERT INTO PrescriptionItem(presc_id,herb_id,dose_per_dose) VALUES (@p1,'H00001
 -- 预期 ERROR 1062 Duplicate entry ... for key 'uk_reg_seq'
 INSERT INTO Registration(patient_id,doctor_id,visit_date,seq_no,fee)
 VALUES ('P0000005','D0002',@today,99,30.00);
+
+-- ---------- T11 复诊提醒：同一接诊只能约定一次 ----------
+-- 第一条成功；第二条预期 ERROR 1062 ... uk_follow_visit
+INSERT INTO FollowUp(visit_id, next_date, note)
+VALUES (@visit, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '三天后复诊');
+SELECT 'T11 复诊约定进视图' AS test, COUNT(*) AS 到期条数
+  FROM v_followup_due WHERE visit_id = @visit;
+INSERT INTO FollowUp(visit_id, next_date) VALUES (@visit, DATE_ADD(CURDATE(), INTERVAL 5 DAY));
+
+-- ---------- T12 复诊状态：标记「已提醒」后不再出现在待回访视图 ----------
+UPDATE FollowUp SET remind_status='已提醒' WHERE visit_id=@visit;
+SELECT 'T12 标记已提醒后' AS test, COUNT(*) AS 仍待回访
+  FROM v_followup_due WHERE visit_id = @visit;
+
+-- ---------- T13 复诊状态：非法状态被 CHECK 拦下 ----------
+-- 预期 ERROR 3819 Check constraint 'ck_follow_status' is violated
+UPDATE FollowUp SET remind_status='乱写' WHERE visit_id=@visit;
